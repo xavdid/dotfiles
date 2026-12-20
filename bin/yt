@@ -4,9 +4,10 @@ set -euo pipefail
 
 # Downloads a youtube video in mp4 format and puts it in the archive.
 # Or, with -n/--now, onto the desktop (to be watched now)
+# Anything after -- is passed through to yt-dlp.
 
 if [ $# -eq 0 ]; then
-  echo "Usage: yt [--now|-n] [--cookies] <video_url>"
+  echo "Usage: yt [--now|-n] [--cookies] <video_url> [-- yt-dlp options...]"
   exit 1
 fi
 
@@ -16,6 +17,7 @@ require-variables DROPBOX || exit 1
 OUTPUT_DIR="$DROPBOX/Archive/Videos/Youtube Backup/%(title)s.%(ext)s"
 VIDEO_URL=""
 COOKIES_ARGS=()
+PASSTHROUGH_ARGS=()
 
 # Parse arguments
 while [[ $# -gt 0 ]]; do
@@ -30,8 +32,15 @@ while [[ $# -gt 0 ]]; do
       shift
       ;;
 
+    --)
+      # Everything after -- is passed through to yt-dlp verbatim
+      shift
+      PASSTHROUGH_ARGS=("$@")
+      break
+      ;;
+
     -*)
-      echo "Unknown option: $1"
+      echo "Unknown option: $1 (to pass options to yt-dlp, put them after --)"
       exit 1
       ;;
 
@@ -50,8 +59,9 @@ fi
 # avoid AI upscaling
 # see: https://github.com/yt-dlp/yt-dlp/issues/15325#issuecomment-3652366533
 yt-dlp \
-  -t mp4 \
-  -f 'bv*[format_id!*=-sr]+ba/b[format_id!*=-sr]' \
+  -f 'bv*[vcodec^=avc1][ext=mp4][format_id!*=-sr]+ba[ext=m4a]/b[ext=mp4][format_id!*=-sr]' \
+  --merge-output-format mp4 \
   ${COOKIES_ARGS[@]+"${COOKIES_ARGS[@]}"} \
+  ${PASSTHROUGH_ARGS[@]+"${PASSTHROUGH_ARGS[@]}"} \
   -o "$OUTPUT_DIR" \
   "$VIDEO_URL"
