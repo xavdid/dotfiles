@@ -24,5 +24,9 @@ uv = "latest"
 
 deno = "latest" # for yt-dlp
 
+[settings]
+# read .node-versions so old projects stay in sync
+idiomatic_version_file_enable_tools = ["node"]
+
 [settings.status]
 missing_tools = "always"
