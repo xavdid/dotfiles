@@ -13,6 +13,15 @@ mkdir -p "$OUTPUT_FOLDER"
 
 # Get the list of repositories
 REPO_LIST=$(gh repo list $GITHUB_USERNAME --json name --source --limit 1000 | jq -r '.[].name')
+
+# plus some forks:
+# https://github.com/xavdid?tab=repositories&q=&type=fork&language=&sort=
+EXTRAS=(
+  hark
+  release-notes
+)
+REPO_LIST+=$'\n'"$(printf '%s\n' "${EXTRAS[@]}")"
+
 TOTAL_REPOS=$(echo "$REPO_LIST" | wc -l)
 
 # Initialize progress variable
