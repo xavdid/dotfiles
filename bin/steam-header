@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Download a Steam game's header image, named after the game's title
+# (or after an optional second argument).
+# usage: steam-header <appid> [filename-without-extension]
+set -euo pipefail
+
+if [[ $# -lt 1 || $# -gt 2 || ! $1 =~ ^[0-9]+$ ]]; then
+  echo "usage: ${0##*/} <appid> [name]" >&2
+  exit 2
+fi
+id=$1
+custom_name=${2:-}
+
+resp=$(curl -fsS --max-time 15 \
+  "https://store.steampowered.com/api/appdetails?appids=${id}")
+
+success=$(jq -r --arg id "$id" '.[$id].success' <<<"$resp")
+if [[ $success != "true" ]]; then
+  echo "error: Steam reported success=${success} for app ${id}" >&2
+  exit 1
+fi
+
+url=$(jq -r --arg id "$id" '.[$id].data.header_image' <<<"$resp")
+
+if [[ -n $custom_name ]]; then
+  slug=$custom_name
+else
+  name=$(jq -r --arg id "$id" '.[$id].data.name' <<<"$resp")
+
+  # Normalize title:
+  # - drop apostrophes
+  # - transliterate accents
+  # - lowercase,
+  # - collapse everything else to single hyphens
+  name=${name//\'/}
+  name=${name//’/}
+  slug=$(printf '%s' "$name" \
+    | { iconv -f UTF-8 -t ASCII//TRANSLIT 2>/dev/null || cat; } \
+    | tr '[:upper:]' '[:lower:]' \
+    | sed -E 's/[^a-z0-9]+/-/g; s/^-+//; s/-+$//')
+  slug=${slug:-$id}
+fi
+
+# Extension comes from the URL path, ignoring the ?t= query string.
+path=${url%%\?*}
+ext=${path##*.}
+
+out="${slug}.${ext}"
+curl -fsS --max-time 30 -o "$out" "$url"
+printf '![](./%s)' "$out" | pbcopy
